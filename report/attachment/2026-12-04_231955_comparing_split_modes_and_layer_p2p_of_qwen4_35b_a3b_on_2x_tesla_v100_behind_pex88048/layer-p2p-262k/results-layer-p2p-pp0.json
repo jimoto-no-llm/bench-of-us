@@ -1,0 +1,30 @@
+{
+  "tag": "layer-p2p",
+  "pp512": {
+    "prompt_n": 512,
+    "cache_n": 0,
+    "prompt_ms": 282.089,
+    "prompt_per_second": 1815.0300082598046,
+    "predicted_n": 64,
+    "predicted_per_second": 115.95803423522916,
+    "wall_s": 0.85
+  },
+  "pp2048": {
+    "prompt_n": 1978,
+    "cache_n": 0,
+    "prompt_ms": 868.859,
+    "prompt_per_second": 2276.548899188476,
+    "predicted_n": 64,
+    "predicted_per_second": 106.16748848167009,
+    "wall_s": 1.46
+  },
+  "pp8192": {
+    "prompt_n": 8077,
+    "cache_n": 0,
+    "prompt_ms": 3258.867,
+    "prompt_per_second": 2478.4687438916653,
+    "predicted_n": 64,
+    "predicted_per_second": 108.87429166904289,
+    "wall_s": 3.84
+  }
+}
