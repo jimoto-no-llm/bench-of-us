@@ -1,0 +1,30 @@
+{
+  "tag": "tensor",
+  "pp512": {
+    "prompt_n": 512,
+    "cache_n": 0,
+    "prompt_ms": 355.377,
+    "prompt_per_second": 1440.7235133393551,
+    "predicted_n": 64,
+    "predicted_per_second": 100.6548959020676,
+    "wall_s": 1.05
+  },
+  "pp2048": {
+    "prompt_n": 1978,
+    "cache_n": 0,
+    "prompt_ms": 1044.424,
+    "prompt_per_second": 1893.866858670425,
+    "predicted_n": 64,
+    "predicted_per_second": 82.329802735179,
+    "wall_s": 1.81
+  },
+  "pp8192": {
+    "prompt_n": 8077,
+    "cache_n": 0,
+    "prompt_ms": 3710.453,
+    "prompt_per_second": 2176.823153399329,
+    "predicted_n": 64,
+    "predicted_per_second": 101.65307258513445,
+    "wall_s": 4.33
+  }
+}
