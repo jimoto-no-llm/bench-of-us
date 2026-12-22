@@ -1,0 +1,32 @@
+[
+ {
+  "name": "real-design",
+  "prompt_n": 214,
+  "completion_n": 1200,
+  "prefill_tps": 116.4,
+  "decode_tps": 6.7,
+  "draft_n": 6356,
+  "draft_n_accepted": 767,
+  "wall_s": 180.7
+ },
+ {
+  "name": "real-review",
+  "prompt_n": 205,
+  "completion_n": 1200,
+  "prefill_tps": 74.1,
+  "decode_tps": 5.1,
+  "draft_n": 8576,
+  "draft_n_accepted": 622,
+  "wall_s": 238.0
+ },
+ {
+  "name": "real-qa",
+  "prompt_n": 207,
+  "completion_n": 1200,
+  "prefill_tps": 76.1,
+  "decode_tps": 5.6,
+  "draft_n": 7727,
+  "draft_n_accepted": 677,
+  "wall_s": 214.9
+ }
+]

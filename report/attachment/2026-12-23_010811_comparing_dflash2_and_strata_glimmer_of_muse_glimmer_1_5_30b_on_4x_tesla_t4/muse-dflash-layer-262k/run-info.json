@@ -1,0 +1,23 @@
+{
+  "tag": "muse-dflash-layer-262k",
+  "date": "2026-12-22T22:19:43+09:00",
+  "ctx": 262144,
+  "stages": "0,32000,64000,128000,196000,258000",
+  "n_predict": 1000,
+  "modes": [
+    {
+      "name": "layer",
+      "device": "CUDA0,CUDA1,CUDA2,CUDA3",
+      "split": "layer",
+      "argv_file": "argv-layer.txt"
+    }
+  ],
+  "machine": "HPE ProLiant DL380 Gen10 - 4x Tesla T4",
+  "bin": "~/llama.cpp-new/build-mg/bin/llama-server",
+  "bin_version": "version: 1.2.0-dev (build 1200, commit de66854b) built with GNU 15.2.0 for Linux x86_64",
+  "bin_sha256": "47c58ea1d905417bbc2b8f12fee193c3216841100173462ab85762895d116b19",
+  "cache_k": "",
+  "cache_v": "",
+  "launch_prefix": "env LLAMA_DFLASH_DEV=0",
+  "tensor_split": ""
+}

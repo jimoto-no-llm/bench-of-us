@@ -1,0 +1,10 @@
+{
+  "model_name": "muse-glimmer-1.5-30b-int4-q4_k-strata",
+  "arch": "muse-glimmer",
+  "exe": "~/Strata/build-glimmer/strata-glimmer",
+  "args": ["--model", "~/models/muse-glimmer-1.5/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+           "--gpus", "2", "--ctx", "262144", "--parallel", "1",
+           "--prefill-chunk", "1024", "--serve"],
+  "env": {"CUDA_VISIBLE_DEVICES": "0,1"},
+  "sampling": {"temperature": 0.7, "top_p": 0.9}
+}
