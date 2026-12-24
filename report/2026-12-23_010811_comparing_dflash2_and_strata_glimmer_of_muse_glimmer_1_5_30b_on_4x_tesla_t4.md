@@ -9,11 +9,11 @@ Meta の **Muse Glimmer 1.5 30B**（dense 29.6B + ViT-G/14 perception encoder、
 
 結果の要約:
 
-- **実用最速の decode は llama.cpp の tensor 分割（spec なし）**: 32k で 31.7 t/s、258k でも 26.1 t/s。実プロンプト（日本語 3 種）でも 33.2 t/s とほぼ落ちない。
+- **実用最速の decode は llama.cpp の tensor 分割（spec なし）**: 実測深度 29.2k で 31.7 t/s、257.6k でも 26.1 t/s。実プロンプト（日本語 3 種）でも 33.2 t/s とほぼ落ちない。
 - **DFlash-2 は合成テキストでは強いが実テキストで崩壊する**: 反復 filler では採択率 0.96〜0.99 で layer 分割の decode を最大 6.5 倍加速（47.5〜66.2 t/s）したが、実プロンプトでは採択率が **5.9〜7%** に落ちて decode は 8.0〜8.7 t/s（spec なしの layer よりも遅い）。temperature 0 でも 13.7% しか出ず、llama.cpp の day-0 DFlash 実装はこのモデルでは実用に耐えない。
 - **DFlash の draft 窓を詰めても駄目**: n-max 2〜15 と p-min を掃っても、実プロンプトでは spec なし layer（10.6 t/s）を 1 度も上回らず（最良 n-max 15 で 10.1 t/s）。drafter 自体の forward コストが低採択率を回収できない。
 - **tensor 分割 + DFlash は起動時に GGML_ASSERT で死ぬ**（upstream issue #28777、open。DFlash2 の candidate-selector 部分グラフが tensor parallel の per-row op で axis-0 split に遭遇する）。
-- prefill は layer 分割が最速（32k: 895.7 t/s、258k: 470.2 t/s）。
+- prefill は layer 分割が最速（実測 29.2k: 895.7 t/s、257.6k: 470.2 t/s）。
 - **Strata strata-glimmer 0.1.90 は `--gpus 2` まで**。2 枚 layer 分割 + DFlash で decode 15.6 t/s（32k、filler）、prefill は深度とともに 107 → 57.6 t/s に崩壊。`--no-tc16` / `--fast-exp2` / `--host-selector 0` / `--prefill-chunk` いずれでも回復せず、Turing sm_75 では llama.cpp に全面で劣後した。**同一 2 枚の llama.cpp とも比較**し、tensor 16.9 t/s・prefill 4.6 倍差で llama.cpp が勝つことを確認した。
 - **layer 分割は「2 枚のほうが 4 枚より速い」**（depth 0 で 14.7 vs 10.5 t/s）。layer 分割 decode の総読みバイトは GPU 数で変わらず、GPU 境界あたりのオーバーヘッドが差として出る。
 
@@ -67,13 +67,13 @@ Meta の **Muse Glimmer 1.5 30B**（dense 29.6B + ViT-G/14 perception encoder、
 
 ladder（depth ごとの prefill / decode、t/s）。先頭 stage（depth 11）の prefill は 11 トークンプロンプトによる artifact のため省略:
 
-| depth | layer prefill | layer decode | tensor prefill | tensor decode |
+| depth（実測） | layer prefill | layer decode | tensor prefill | tensor decode |
 |--------|--------------|--------------|----------------|---------------|
-| 32,093 | 895.7 | 10.19 | 683.4 | 31.73 |
-| 64,806 | 836.6 | 9.82 | 578.2 | 30.92 |
-| 128,788 | 717.8 | 9.18 | 457.0 | 29.18 |
-| 196,429 | 570.5 | 8.61 | 348.2 | 27.60 |
-| 259,601 | 470.2 | 8.14 | 278.5 | 26.14 |
+| 29,184 | 895.7 | 10.19 | 683.4 | 31.73 |
+| 64,867 | 836.6 | 9.82 | 578.2 | 30.92 |
+| 128,715 | 717.8 | 9.18 | 457.0 | 29.18 |
+| 196,380 | 570.5 | 8.61 | 348.2 | 27.60 |
+| 257,591 | 470.2 | 8.14 | 278.5 | 26.14 |
 
 - decode は **tensor 分割が全深度で layer の 3.1〜3.2 倍**。dense 30B を 4 枚で載せる場合、1 トークンあたりの重み読み 14.6 GiB を 4 枚で並列に読める tensor が有利で、layer は各カードが担当層を直列に読むため 15.7 GB / 320 GB/s ≒ 20 t/s の理論壁がある（実測はその半分）。
 - prefill は layer が速い（Qwen4-35B-A3B のときと同じ傾向）。
@@ -100,15 +100,15 @@ ladder の合成 decode（26〜33 t/s）と実プロンプト（33.2 t/s）が�
 
 ![結果](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-dflash-layer-262k/split-bench-ja.png)
 
-| depth | prefill | decode（filler、採択率込み） | draft accept rate |
+| depth（実測） | prefill | decode（filler、採択率込み） | draft accept rate |
 |--------|------:|------:|------:|
-| 32,093 | 498.9 | 66.18 | 0.987 |
-| 64,806 | 459.7 | 60.80 | 0.987 |
-| 128,788 | 394.7 | 54.35 | 0.987 |
-| 196,429 | 325.3 | 50.04 | 0.987 |
-| 259,601 | 275.2 | 47.51 | 0.975 |
+| 29,184 | 498.9 | 66.18 | 0.987 |
+| 64,867 | 459.7 | 60.80 | 0.987 |
+| 128,715 | 394.7 | 54.35 | 0.987 |
+| 196,380 | 325.3 | 50.04 | 0.987 |
+| 257,591 | 275.2 | 47.51 | 0.975 |
 
-- 合成 filler では採択率 0.96〜0.99 で、spec なし layer（10.2 t/s @32k）の **最大 6.5 倍**、spec なし tensor（31.7 t/s @32k）の **2.1 倍** に達する。
+- 合成 filler では採択率 0.96〜0.99 で、spec なし layer（10.2 t/s @29k）の **最大 6.5 倍**、spec なし tensor（31.7 t/s @29k）の **2.1 倍** に達する。
 - depth 0 の decode は 62.9 t/s（1000 トークン、採択率 0.964）。
 - しかし **実プロンプトでは採択率が崩落する**:
 
@@ -213,28 +213,30 @@ cmake --build build-glimmer --target strata-glimmer -j 30
 | 指標 | llama.cpp 4 枚 tensor（spec なし） | llama.cpp 4 枚 layer＋DFlash | llama.cpp 2 枚 tensor（spec なし） | llama.cpp 2 枚 layer（spec なし） | Strata 2 枚＋DFlash | Strata 2 枚（spec なし） |
 |------|------:|------:|------:|------:|------:|------:|
 | decode @depth 0（filler） | 32.9 | 62.9 | 17.4 | 14.7 | 20.2 | 11.1 |
-| decode @32k（filler） | 31.7 | 66.2 | 16.9 | 14.2 | 15.6 | 9.6 |
-| decode @258k（filler） | 26.1 | 47.5 | 15.7 | 11.8 | 未計測 | 未計測 |
+| decode @実測 29〜32k（filler） | 31.7 | 66.2 | 16.9 | 14.2 | 15.6 | 9.6 |
+| decode @実測 258k（filler） | 26.1 | 47.5 | 15.7 | 11.8 | 未計測 | 未計測 |
 | decode 実プロンプト | **33.2** | 8.0〜8.7 | **17.3〜17.5** | 未計測 | 5.1〜6.7 | 11.0 |
-| prefill @32k（ladder） | 683.4 | 498.9 | 487.8 | 510.2 | 107.1 | 105.4 |
+| prefill @実測 29〜32k（ladder） | 683.4 | 498.9 | 487.8 | 510.2 | 107.1 | 105.4 |
 | prefill depth 0 pp8192 | 727.7 | 520.3 | 511.6 | 513.9 | 174.3 | — |
+
+行ラベルの深度は llama.cpp 側の実測値（29,184 / 257,591）。Strata 側の同一 stage の実測は 31,782 / 63,432（filler の文字/token 比調整差で最大約 9% のずれ）だが、decode は深度非感、prefill も数%程度の影響にとどまるため、比較の結論には影響しない。
 
 - **実用（実テキスト）の最高速度は llama.cpp tensor 分割（spec なし）の 33 t/s 一択**。DFlash-2 は両エンジンとも実テキストで純減だった。
 - 合成テキスト（反復 filler）に限れば llama.cpp layer + DFlash の 47〜66 t/s が最高だが、実ワークロードでは再現しない。
-- **同一 2 枚でも llama.cpp が勝つ**: tensor 16.9 t/s（filler @32k）・実プロンプト 17.3〜17.5 t/s に対し、Strata は spec なし 9.6〜11.1 t/s / DFlash あり 5.1〜15.6 t/s。prefill は 4.6 倍差（487.8 vs 105〜107 t/s）。
+- **同一 2 枚でも llama.cpp が勝つ**: tensor 16.9 t/s（filler @実測 29〜32k）・実プロンプト 17.3〜17.5 t/s に対し、Strata は spec なし 9.6〜11.1 t/s / DFlash あり 5.1〜15.6 t/s。prefill は 4.6 倍差（487.8 vs 105〜107 t/s）。
 - Strata は GPU 2 枚縛り + Turing で最適化カーネルが効かず、prefill / decode とも llama.cpp を下回った。32k での prefill は llama.cpp 4 枚の 1/8 以下。
 
 ### llama.cpp 2 枚構成の詳細（spec なし、GPU 0/1）
 
 ![2 枚構成の結果](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-nospec-2gpu-262k/split-bench-ja.png)
 
-| depth | layer prefill | layer decode | tensor prefill | tensor decode |
+| depth（実測） | layer prefill | layer decode | tensor prefill | tensor decode |
 |--------|--------------|--------------|----------------|---------------|
-| 32,093 | 510.2 | 14.17 | 487.8 | 16.86 |
-| 64,806 | 467.4 | 13.84 | 427.8 | 16.97 |
-| 128,788 | 401.7 | 13.14 | 357.8 | 16.52 |
-| 196,429 | 330.7 | 12.34 | 292.0 | 16.11 |
-| 259,601 | 278.7 | 11.83 | 247.0 | 15.66 |
+| 29,184 | 510.2 | 14.17 | 487.8 | 16.86 |
+| 64,867 | 467.4 | 13.84 | 427.8 | 16.97 |
+| 128,715 | 401.7 | 13.14 | 357.8 | 16.52 |
+| 196,380 | 330.7 | 12.34 | 292.0 | 16.11 |
+| 257,591 | 278.7 | 11.83 | 247.0 | 15.66 |
 
 - 2 枚 tensor の decode は 4 枚 tensor（26〜33 t/s）のちょうど半分（重み読みが 2 枚に集中するため帯域比どおり）。
 - **layer 分割は「2 枚のほうが 4 枚より速い」**（depth 0 で 14.7 vs 10.5 t/s、258k で 11.8 vs 8.1 t/s）。layer 分割の decode は各カードの担当層を直列に読むため GPU 数を増やしても 1 トークンあたりの総読みバイトは変わらず、GPU 境界あたりの伝送・同期オーバーヘッド（4 枚で 3 境界、2 枚で 1 境界）が差として出る。VRAM が足りるなら layer 分割を 4 枚に増やす意味はほぼない、が本モデルでも再確認された。

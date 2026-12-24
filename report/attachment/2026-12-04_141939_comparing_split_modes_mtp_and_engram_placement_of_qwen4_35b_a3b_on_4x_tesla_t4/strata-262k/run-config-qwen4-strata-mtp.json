@@ -1,0 +1,18 @@
+{
+  "model_name": "qwen4-35b-a3b-ud-q4_k_xl-strata",
+  "arch": "qwen4exp_q4_lite",
+  "exe": "~/Strata/build-q4lite/strata",
+  "args": ["--serve", "--pack", "~/models/qwen4/pack-trunk40",
+           "--native", "~/models/qwen4/qwen4-35b-a3b-trunk40.gguf",
+           "--native-dense-gguf", "~/models/qwen4/qwen4-35b-a3b-trunk40.gguf",
+           "--ple-gguf", "~/models/qwen4/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+           "--expert-profile", "~/Strata/terminal/data/expert-profile.bin",
+           "--expert-cache", "auto", "--prefill", "4096",
+           "--spec", "4", "--spec-min-p", "0.5",
+           "--mtp", "~/models/qwen4/mtp/rt",
+           "--max-context", "262144", "--kv", "int8", "--vram-reserve-mib", "512",
+           "--gpu", "0,1,2,3"],
+  "gpu": [0, 1, 2, 3],
+  "env": {"CUDA_DEVICE_ORDER": "PCI_BUS_ID", "STRATA_NO_ARENA_THP": "1", "STRATA_BF16_TC": "1"},
+  "sampling": {"temperature": 0.7, "top_p": 0.9}
+}
