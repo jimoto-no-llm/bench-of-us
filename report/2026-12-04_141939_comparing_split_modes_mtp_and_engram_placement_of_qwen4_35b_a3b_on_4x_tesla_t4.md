@@ -233,7 +233,7 @@ decode を 100 t/s に上げるため、採れるレバーをすべて試した�
 | Strata 4 並列 | `parallel: 4`（batch スロット） | — | aggregate 測定不能 | スロット未稼働。per-stream が 0.5〜31 t/s で激しく不均一（リクエストの直列化） |
 
 - llama.cpp では **65.4 t/s（32k）〜 76.3 t/s（短 depth）がこの構成の decode 上限**で、100 t/s には届かなかった。
-- Strata の decode 上限は **40.1 t/s（報告深度 19,007 の計測点、MTP sidecar）**。expert cache が VRAM の半分（5,090 / 10,240 ペア）しか載らず、残りを RAM arena → PCIe 8.1 GB/s（T4 単体帯域の 1/40）で補填するのが律速。
+- Strata の decode は初回ラダー内では **最大 40.1 t/s（報告深度 19,007、MTP sidecar）**。ただし実トークン深度を揃えた再計測では反復 filler への draft 採択率が高い depth 0 で 77.7 t/s・実測 64,806 で 51.1 t/s を記録しており、filler の反復性が採択率を押り上げる条件ではこれ以上に伸びる。expert cache が VRAM の半分（5,090 / 10,240 ペア）しか載らず、残りを RAM arena → PCIe 8.1 GB/s（T4 単体帯域の 1/40）で補填するのが律速。
 - 1 トークンあたりの重み読み ~2.6 GB に対し、4 枚合計 1,280 GB/s から出せる理論値は ~490 t/s。実測 65〜76 t/s は効率 13〜16% で、この効率の壁を llama.cpp / Strata の現行カーネルでは突破できなかった。
 - decode 上限を上げる現実的な道は帯域の広いカード: V100-PCIE 900 GB/s（PR 実績 101.7 t/s）、RTX 5090 1,792 GB/s（llama.cpp 216 t/s の外部報告）。
 

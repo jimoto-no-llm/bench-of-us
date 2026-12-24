@@ -112,11 +112,13 @@ ladder の合成 decode（26〜33 t/s）と実プロンプト（33.2 t/s）が�
 - depth 0 の decode は 62.9 t/s（1000 トークン、採択率 0.964）。
 - しかし **実プロンプトでは採択率が崩落する**:
 
-| prompt | decode t/s | accept rate | tokens/cycle |
+| prompt | decode t/s | accept rate | 生成 / 提案比 |
 |--------|------:|------:|------:|
 | design | 8.07 | 0.059 | 0.126 |
 | review | 8.70 | 0.070 | 0.137 |
 | qa | 7.95 | 0.059 | 0.125 |
+
+生成 / 提案比 = 生成トークン数（1,200）÷ 提案トークン数（`draft_n`）。検証サイクル当たりの生成量ではない。
 
   spec なし tensor（33.2 t/s）の **1/4 以下**、spec なし layer（10.5 t/s @depth 0）よりも遅い。chat template 経由（`--jinja` + `/v1/chat/completions`）でも採択率 11.8%、temperature 0 でも 13.7% と大差なく、サンプリング設定の問題ではない。drafter の target feature 供給経路（device buffer / host copy、`LLAMA_DFLASH_DEV`）を切り替えても採択率は不変だった。llama.cpp の draft-dflash2 実装とこの drafter の組み合わせは、反復テキスト以外でほとんど当てられない。
 - prefill へのペナルティ: drafter もプロンプトを処理するため、pp8192 は spec なし layer 784.9 t/s → DFlash あり 520.3 t/s（1.5 倍遅）。
