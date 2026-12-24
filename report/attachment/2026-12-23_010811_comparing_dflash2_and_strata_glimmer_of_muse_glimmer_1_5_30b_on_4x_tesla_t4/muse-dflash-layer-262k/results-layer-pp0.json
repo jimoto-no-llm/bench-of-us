@@ -1,0 +1,30 @@
+{
+  "tag": "layer",
+  "pp512": {
+    "prompt_n": 495,
+    "cache_n": 0,
+    "prompt_ms": 2138.597,
+    "prompt_per_second": 231.46015822522895,
+    "predicted_n": 64,
+    "predicted_per_second": 81.61108045298036,
+    "wall_s": 2.92
+  },
+  "pp2048": {
+    "prompt_n": 1888,
+    "cache_n": 0,
+    "prompt_ms": 4553.782,
+    "prompt_per_second": 414.60043541829623,
+    "predicted_n": 64,
+    "predicted_per_second": 92.27051371242356,
+    "wall_s": 5.24
+  },
+  "pp8192": {
+    "prompt_n": 7406,
+    "cache_n": 0,
+    "prompt_ms": 14234.276,
+    "prompt_per_second": 520.2934100757917,
+    "predicted_n": 64,
+    "predicted_per_second": 89.58292748475313,
+    "wall_s": 14.95
+  }
+}

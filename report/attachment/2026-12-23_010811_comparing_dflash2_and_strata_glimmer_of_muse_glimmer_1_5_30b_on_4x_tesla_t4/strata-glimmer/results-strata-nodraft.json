@@ -1,0 +1,26 @@
+[
+ {
+  "prompt_n": 604,
+  "completion_n": 157,
+  "prefill_tps": 203.2,
+  "decode_tps": 11.1,
+  "wall_s": 17.1,
+  "name": "d0-decode"
+ },
+ {
+  "prompt_n": 31774,
+  "completion_n": 152,
+  "prefill_tps": 105.4,
+  "decode_tps": 9.6,
+  "wall_s": 311.9,
+  "name": "32k-fresh"
+ },
+ {
+  "prompt_n": 214,
+  "completion_n": 1200,
+  "prefill_tps": 177.7,
+  "decode_tps": 11.0,
+  "wall_s": 109.7,
+  "name": "real-design"
+ }
+]
