@@ -14,7 +14,7 @@ Meta の **Muse Glimmer 1.5 30B**（dense 29.6B + ViT-G/14 perception encoder、
 - **DFlash の draft 窓を詰めても駄目**: n-max 2〜15 と p-min を掃っても、実プロンプトでは spec なし layer（10.6 t/s）を 1 度も上回らず（最良 n-max 15 で 10.1 t/s）。drafter 自体の forward コストが低採択率を回収できない。
 - **tensor 分割 + DFlash は起動時に GGML_ASSERT で死ぬ**（upstream issue #28777、open。DFlash2 の candidate-selector 部分グラフが tensor parallel の per-row op で axis-0 split に遭遇する）。
 - prefill は layer 分割が最速（実測 29.2k: 895.7 t/s、257.6k: 470.2 t/s）。
-- **Strata strata-glimmer 0.1.90 は `--gpus 2` まで**。2 枚 layer 分割 + DFlash で decode 6.5 t/s（実測 29,356）、prefill は深度とともに 110.8 → 32.9 t/s に崩壊。`--no-tc16` / `--fast-exp2` / `--host-selector 0` / `--prefill-chunk` いずれでも回復せず、Turing sm_75 では llama.cpp に全面で劣後。**同一ワークロード（llama-split-bench の連番 filler＋継続タスク）・同一実測深度・同一 2 枚の llama.cpp とは decode 6.5 対 66.2 t/s（DFlash あり・10.2 倍差）、prefill 110.8 対 683.4 t/s（6.2 倍差）**。llama.cpp 側 drafter の採択率はこの filler で 0.987、strata 側は 0.15 前後。
+- **Strata strata-glimmer 0.1.90 は `--gpus 2` まで**。2 枚 layer 分割 + DFlash で decode 6.5 t/s（実測 29,356）、prefill は深度とともに 110.8 → 32.9 t/s に崩壊。`--no-tc16` / `--fast-exp2` / `--host-selector 0` / `--prefill-chunk` いずれでも回復せず、Turing sm_75 では llama.cpp に全面で劣後。**同一ワークロード（llama-split-bench の連番 filler＋継続タスク）・同一実測深度・同一 2 枚の llama.cpp とは decode 6.5 対 88.7 t/s（DFlash あり・13.6 倍差）、prefill 110.8 対 414.8 t/s（3.7 倍差）**。llama.cpp 側 drafter の採択率はこの filler で 0.987、strata 側は 0.15 前後。
 - **layer 分割は「2 枚のほうが 4 枚より速い」**（depth 0 で 14.7 vs 10.5 t/s）。layer 分割 decode の総読みバイトは GPU 数で変わらず、GPU 境界あたりのオーバーヘッドが差として出る。
 
 ## ハードウェア
@@ -200,9 +200,11 @@ cmake --build build-glimmer --target strata-glimmer -j 30
 
 ※ depth 0 は 393 トークン生成で EOS（muse エンジンは `ignore_eos` を解釈しないため、llama.cpp 側の 1,000 トークン強制生成と条件が揃わない点に注意）。
 
-- **prefill は深度とともに 110.8 → 32.9 t/s に崩壊**（別 filler の初期ラダーでも同じ傾向: 107 → 57.6）。llama.cpp layer 4 枚（895.7 → 470.2 t/s）と比べ **8〜14 倍遅い**。
-- **decode も深度とともに 6.5 → 2.9 t/s に劣化**（llama.cpp tensor spec なし: 31.7 → 27.6 t/s とほぼ減衰なし）。同一ワークロード・同一深度での decode は **llama.cpp の 1/5〜1/10**。
+- **prefill は深度とともに 110.8 → 32.9 t/s に崩壊**（別 filler の初期ラダーでも同じ傾向: 107 → 57.6）。同一 2 枚の llama.cpp（layer 510.2 / tensor 487.8 t/s @29,184）と比べ **4.4〜4.6 倍遅い**（4 枚比では 6.2〜8.1 倍）。
+- **decode も深度とともに 6.5 → 2.9 t/s に劣化**（llama.cpp tensor spec なし 2 枚: 16.9 t/s とほぼ減衰なし）。同一ワークロード・同一深度・同一 2 枚での DFlash あり decode は **strata 6.5 t/s に対し llama.cpp layer+DFlash 88.7 t/s（13.6 倍）**— llama.cpp 側はこの filler で採択率 0.987 を出し、strata 側は 0.15 前後で、drafter 実装の差がそのまま速度差になっている。無ドラフト同士でも 9.6〜11 t/s 対 16.9 t/s（1.6〜1.8 倍差）。
 - draft 提案数の勘定はエンジン固有（1,000 トークン生成に対し提案 4,400〜5,000。llama.cpp は同一生成に対し 947）で直接比較できないため、decode t/s を比較量とする。
+
+**比較に使った llama.cpp 側 2 枚 layer＋DFlash の単点計測**（`measure_ladder.py --stages 0,29184 --n-predict 1000 --ratio-init 4.72`、layer 分割 2 枚、`--spec-type draft-dflash --spec-draft-n-max 15`）: depth 29,216 で prefill 414.8 t/s / decode **88.74 t/s** / 採択率 0.987（935/947）。4 枚 layer＋DFlash（66.18 t/s @29,184）より高速で、GPU 境界が減るほど DFlash の verify が効く傾向と整合する。
 
 **参考: 初期ラダー（独自 filler「Consider…」＋単発応答タスク、生成 200 トークン）** — ワークロードが llama-split-bench と異なるためエンジン間比較には使えない（strata 単体の深度挙動の参考として残す）:
 
@@ -227,20 +229,20 @@ cmake --build build-glimmer --target strata-glimmer -j 30
 
 ### llama.cpp（4 枚）との比較まとめ
 
-| 指標 | llama.cpp 4 枚 tensor（spec なし） | llama.cpp 4 枚 layer＋DFlash | llama.cpp 2 枚 tensor（spec なし） | llama.cpp 2 枚 layer（spec なし） | Strata 2 枚＋DFlash | Strata 2 枚（spec なし） |
-|------|------:|------:|------:|------:|------:|------:|
-| decode @実測 29〜32k（filler） | 31.7 | 66.2 | 16.9 | 14.2 | **6.5** | 9.6‡ |
-| decode @実測 258k（filler） | 26.1 | 47.5 | 15.7 | 11.8 | 未計測（196,686 で 2.9） | 未計測 |
-| decode @depth 0（filler） | 32.9 | 62.9 | 17.4 | 14.7 | 20.2※ | 11.1 |
-| decode 実プロンプト | **33.2** | 8.0〜8.7 | **17.3〜17.5** | 未計測 | 5.1〜6.7 | 11.0 |
-| prefill @実測 29〜32k（ladder） | 683.4 | 498.9 | 487.8 | 510.2 | 110.8 | 105.4 |
-| prefill depth 0 pp8192 | 727.7 | 520.3 | 511.6 | 513.9 | 174.3 | — |
+| 指標 | llama.cpp 4 枚 tensor（spec なし） | llama.cpp 4 枚 layer＋DFlash | llama.cpp 2 枚 tensor（spec なし） | llama.cpp 2 枚 layer（spec なし） | llama.cpp 2 枚 layer＋DFlash | Strata 2 枚＋DFlash | Strata 2 枚（spec なし） |
+|------|------:|------:|------:|------:|------:|------:|------:|
+| decode @実測 29〜32k（filler） | 31.7 | 66.2 | 16.9 | 14.2 | **88.7** | **6.5** | 9.6‡ |
+| decode @実測 258k（filler） | 26.1 | 47.5 | 15.7 | 11.8 | 未計測 | 未計測（196,686 で 2.9） | 未計測 |
+| decode @depth 0（filler） | 32.9 | 62.9 | 17.4 | 14.7 | 未計測 | 20.2※ | 11.1 |
+| decode 実プロンプト | **33.2** | 8.0〜8.7 | **17.3〜17.5** | 未計測 | 未計測 | 5.1〜6.7 | 11.0 |
+| prefill @実測 29〜32k（ladder） | 683.4 | 498.9 | 487.8 | 510.2 | 414.8 | 110.8 | 105.4 |
+| prefill depth 0 pp8192 | 727.7 | 520.3 | 511.6 | 513.9 | 未計測 | 174.3 | — |
 
-† Strata の filler 行は llama-split-bench と同一ワークロード（連番 filler＋継続タスク、temp 0.0、1,000 トークン生成）での再計測値。※ 行は初期ラダー（別 filler・短文応答タスク）の値で、ワークロードが異なるため参考値。‡ は別 filler・無ドラフトの同一深度計測（無ドラフト decode は生成内容非依存）。strata 側の実測深度（29,356 / 65,517 / 129,283 / 196,686）は連番 filler により llama.cpp のトークン化と一致することを全段で確認済み。
+† Strata の filler 行は llama-split-bench と同一ワークロード（連番 filler＋継続タスク、temp 0.0、1,000 トークン生成）での再計測値。llama.cpp 2 枚 layer＋DFlash 列は `measure_ladder.py --stages 0,29184` の単点再計測（同一ワークロード・同一深度）。※ 行は初期ラダー（別 filler・短文応答タスク）の値で、ワークロードが異なるため参考値。‡ は別 filler・無ドラフトの同一深度計測（無ドラフト decode は生成内容非依存）。strata 側の実測深度（29,356 / 65,517 / 129,283 / 196,686）は連番 filler により llama.cpp のトークン化と一致することを全段で確認済み。
 
 - **実用（実テキスト）の最高速度は llama.cpp tensor 分割（spec なし）の 33 t/s 一択**。DFlash-2 は両エンジンとも実テキストで純減だった。
-- 合成テキスト（反復 filler）に限れば llama.cpp layer + DFlash の 47〜66 t/s が最高だが、実ワークロードでは再現しない。
-- **同一ワークロード・同一深度・同一 2 枚でも llama.cpp が圧勝**: decode（DFlash あり）は strata 6.5 t/s に対し llama.cpp layer+DFlash 66.2 t/s（**10.2 倍**）、prefill は 110.8 対 683.4〜895.7 t/s（**6.2〜8.1 倍**）。llama.cpp 側の drafter はこの filler で採択率 0.987 を出すが strata 側は 0.15 前後で、drafter 実装の差がそのまま速度差になっている。
+- 合成テキスト（反復 filler）に限れば llama.cpp layer + DFlash の 47〜88.7 t/s が最高だが、実ワークロードでは再現しない。
+- **同一ワークロード・同一深度・同一 2 枚でも llama.cpp が圧勝**: decode（DFlash あり）は strata 6.5 t/s に対し llama.cpp layer+DFlash 88.7 t/s（**13.6 倍**）、prefill は 110.8 対 414.8〜510.2 t/s（**3.7〜4.6 倍**）。llama.cpp 側の drafter はこの filler で採択率 0.987 を出すが strata 側は 0.15 前後で、drafter 実装の差がそのまま速度差になっている。
 - Strata は GPU 2 枚縛り + Turing で最適化カーネルが効かず、prefill / decode とも llama.cpp を下回った。32k での prefill は llama.cpp 4 枚の 1/8 以下。
 
 ### llama.cpp 2 枚構成の詳細（spec なし、GPU 0/1）
@@ -276,7 +278,7 @@ cmake --build build-glimmer --target strata-glimmer -j 30
 - **Muse Glimmer 1.5 30B は T4 4 枚で快適に動く**。INT4-Q4_K（14.61 GiB）+ f16 KV で 262k ctx 時に各カード 6.4〜6.8 GiB に収まり、decode は depth にほぼ依存せず 26〜33 t/s（tensor 分割）。256k 超でも decode がほぼ落ちないのは SWA 構成の恩恵で、1M コンテキストも VRAM 的に問題なく載る。
 - **DFlash-2 drafter は現時点では「合成ベンチマーク向け」**。反復 filler では採択率 0.96〜0.99 で劇的に速くなるが、実テキストでは両エンジンとも採択率 6〜14% に崩落し、drafter 分のオーバーヘッドで decode が 2〜3 倍遅くなる。llama.cpp では temperature 0 / chat template あり / feature 供給経路変更のいずれでも改善せず、**draft 窓のチューニング（n-max 2〜15、p-min 0.3）でも spec なしを 1 度も上回らなかった**。Strata（drafter と一体化して開発されたエンジン）でも採択率 7〜12% だったことから、**INT4 drafter 自体の実テキスト適合度が低い可能性が高い**。BF16 drafter の GGUF 化や実装側の修正を待つしかない。
 - **layer / tensor の傾向は dense モデルの通例どおり**: decode は tensor が 3.1〜3.2 倍速く、prefill は layer が速い。ただし **layer 分割は GPU を増やすと逆に遅くなる**（2 枚 14.7 t/s vs 4 枚 10.5 t/s @depth 0）。layer 分割 decode の総読みバイトは GPU 数で不変で、境界あたりの伝送・同期オーバーヘッド（4 枚で 3 境界）が効く。4 枚以上で layer 分割する意味は VRAM 拡張以外にない、が dense モデルでも再確認された。
-- **Strata の strata-glimmer は T4 では本品ではない**。GPU 2 枚までの制限に加え、prefill が深度とともに 110.8 → 32.9 t/s に崩壊する（`--no-tc16` / `--fast-exp2` / `--host-selector 0` / `--prefill-chunk` のいずれでも回復せず）。同一ワークロード・同一実測深度の llama.cpp 2 枚とは decode 6.5 対 16.9 t/s（無ドラフト）/ 66.2 t/s（llama.cpp layer+DFlash、10.2 倍差）、prefill 6.2 倍差。llama.cpp 側の drafter は反復 filler で採択率 0.987 に対し strata 側は 0.15 前後で、**DFlash-2 drafter の実装品質が速度差の主因**に見える。GSQ-RCO の軽量量子（IQ2_XS 10.23 GiB など）を使えば decode はもう少し伸びる可能性があるが、prefill の崩壊は解消しないと見る。
+- **Strata の strata-glimmer は T4 では本品ではない**。GPU 2 枚までの制限に加え、prefill が深度とともに 110.8 → 32.9 t/s に崩壊する（`--no-tc16` / `--fast-exp2` / `--host-selector 0` / `--prefill-chunk` のいずれでも回復せず）。同一ワークロード・同一実測深度の llama.cpp 2 枚とは decode 6.5 対 16.9 t/s（無ドラフト）/ **88.7 t/s（llama.cpp layer+DFlash、13.6 倍差）**、prefill 3.7〜4.6 倍差。llama.cpp 側の drafter は反復 filler で採択率 0.987 に対し strata 側は 0.15 前後で、**DFlash-2 drafter の実装品質が速度差の主因**に見える。GSQ-RCO の軽量量子（IQ2_XS 10.23 GiB など）を使えば decode はもう少し伸びる可能性があるが、prefill の崩壊は解消しないと見る。
 - llama.cpp の DFlash + tensor 分割のクラッシュ（#28777）は 2026-09 から open の既知問題。修正されれば tensor 分割 + DFlash も試せるが、実テキスト採択率の問題が解決しない限り利益は出ない。
 
 ## 添付
@@ -287,6 +289,7 @@ cmake --build build-glimmer --target strata-glimmer -j 30
 - [DFlash-2 run の結果（layer / pp0 / 実プロンプト）](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-dflash-layer-262k/results-layer.json)（`results-layer-pp0.json`・`results-real.json` 同梱）
 - サーバ起動引数: [spec なし layer](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-nospec-262k/argv-layer.txt) / [spec なし tensor](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-nospec-262k/argv-tensor.txt) / [DFlash-2 layer](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-dflash-layer-262k/argv-layer.txt)
 - [2 枚構成 run（spec なし layer/tensor）の run-info.json](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-nospec-2gpu-262k/run-info.json) と [図（日本語）](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-nospec-2gpu-262k/split-bench-ja.png) ・ [図（英語）](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-nospec-2gpu-262k/split-bench-en.png) ・ [結果](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-nospec-2gpu-262k/results-layer.json)（`results-tensor.json`・`results-*-pp0.json`・`results-real.json`・`argv-*.txt` 同梱）
+- [2 枚 layer＋DFlash の単点再計測（depth 29,216・llama-split-bench ワークロード）の結果](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/muse-nospec-2gpu-262k/results-2gpu-dflash-32k.json)
 - Strata（strata-glimmer）: [llama-split-bench 同一ワークロードでの深度ラダー結果（DFlash あり・実測 29,356〜196,686）](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/strata-glimmer/results-strata-llsb-ladder.json)、[その計測スクリプト](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/strata-glimmer/strata_llsb_ladder.py) ・ [実プロンプト結果（DFlash あり）](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/strata-glimmer/results-strata-real.json) ・ [DFlash なしの比較計測](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/strata-glimmer/results-strata-nodraft.json) ・ [チューニングプローブ（--no-tc16 / --fast-exp2）の結果](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/strata-glimmer/results-strata-probe.json) ・ [run config](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/strata-glimmer/run-config-muse.json) ・ [初期ラダーの計測スクリプト](attachment/2026-12-23_010811_comparing_dflash2_and_strata_glimmer_of_muse_glimmer_1_5_30b_on_4x_tesla_t4/strata-glimmer/muse_ladder.py)
 - 1M プローブの測定値は「1M コンテキストの可否」の表に転記（生ログはサイトビルドの添付形式制限により添付せず）
 
