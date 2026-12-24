@@ -1,6 +1,0 @@
-{"name": "d0-512", "target_tokens": 512, "prompt_n": 643, "completion_n": 1, "prefill_tps": 190.0, "decode_tps": 0, "prompt_ms": 3385, "predicted_ms": 0, "draft_n": 0, "draft_n_accepted": 0, "wall_s": 3.4}
-{"name": "d0-2048", "target_tokens": 2048, "prompt_n": 2174, "completion_n": 1, "prefill_tps": 229.9, "decode_tps": 0, "prompt_ms": 9455, "predicted_ms": 0, "draft_n": 0, "draft_n_accepted": 0, "wall_s": 9.5}
-{"name": "d0-8192", "target_tokens": 8192, "prompt_n": 8264, "completion_n": 1, "prefill_tps": 174.3, "decode_tps": 0, "prompt_ms": 47424, "predicted_ms": 0, "draft_n": 0, "draft_n_accepted": 0, "wall_s": 47.5}
-{"name": "d0-decode", "target_tokens": 512, "prompt_n": 643, "completion_n": 119, "prefill_tps": 189.3, "decode_tps": 20.2, "prompt_ms": 3396, "predicted_ms": 5899, "draft_n": 300, "draft_n_accepted": 98, "wall_s": 9.3}
-{"name": "32k", "target_tokens": 32000, "prompt_n": 31782, "completion_n": 121, "prefill_tps": 107.1, "decode_tps": 15.6, "prompt_ms": 290975, "predicted_ms": 7753, "draft_n": 300, "draft_n_accepted": 100, "wall_s": 298.8}
-{"name": "64k", "target_tokens": 64000, "prompt_n": 63432, "completion_n": 179, "prefill_tps": 57.6, "decode_tps": 11.5, "prompt_ms": 549740, "predicted_ms": 15503, "draft_n": 480, "draft_n_accepted": 146, "wall_s": 565.5}
