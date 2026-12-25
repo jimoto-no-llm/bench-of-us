@@ -51,6 +51,7 @@ Claude Code、Codex、OpenCodeなどのコーディングエージェントを�
 
 | 日付 | タイトル | 作成者 | コンピュータ / マザーボード | GPU | ベンチ |
 |------|----------|--------|-----------------------------|-----|--------|
+| 2026-12-25 | [Tesla V100-SXM2-16GB 1〜6 枚で Mistral 5（NemoChonk-Nano-95B）の構成別スケールを比較](report/2026-12-25_215200_comparing_mistral5_nemochonk_nano_95b_across_1_to_6x_v100_sxm2_16gb.md) | wjsghk7664 | ASUS RS720A-E9-RS12V2 | Tesla V100-SXM2-16GB × 6 | Mistral 5 NemoChonk-Nano-95B VTQ-4.2/5.1bpw（VoltaXceed v0.4.5、1〜6 枚構成別、自作計測） |
 | 2026-12-04 | [Tesla T4 4 枚で Qwen4-35B-A3B の split-mode・MTP・engram 配置を比較](report/2026-12-04_141939_comparing_split_modes_mtp_and_engram_placement_of_qwen4_35b_a3b_on_4x_tesla_t4.md) | MG8853 | HPE ProLiant DL380 Gen10 | Tesla T4 × 4 | Qwen4-35B-A3B UD-Q4_K_XL + MTP（262k、layer/tensor、MTP 有無・engram 配置） |
 | 2026-10-21 | [Tesla T4 4 枚で Ternary Bonsai 2 27B（三値 2bit）を 256k コンテキストまで計測](report/2026-10-21_090037_profiling_ternary_bonsai_2_27b_up_to_256k_on_4x_tesla_t4.md) | MG8853 | HPE ProLiant DL380 Gen10 | Tesla T4 × 4 | Ternary Bonsai 2 27B PQ2_0 / PTQ1_0（32k〜258k、layer、1/2/4 枚比較、MTP ヘッド） |
 | 2026-10-20 | [Tesla T4 4 枚で Tess-4.5-27B Q8_0 を MTP 付きで 256k まで計測](report/2026-10-20_153835_profiling_tess_4.5_27b_q8_0_with_mtp_up_to_256k_on_4x_tesla_t4.md) | MG8853 | HPE ProLiant DL380 Gen10 | Tesla T4 × 4 | Tess-4.5-27B Q8_0 + MTP（32k〜258k、layer/tensor、MTP なし比較、HumanEval） |
